@@ -1,6 +1,6 @@
 # Nimble Notes
-Um aplicativo simples para notas e agenda, podendo ser acessado tanto normalmente
-pelo app quanto por uma barra semi-transparente localizada na borda da tela, que permite anotar algo rapidamente. Tudo é sincronizado com o Google Agenda.
+
+Aplicativo para notas rápidas e agenda, acessível tanto pela interface principal quanto por um traço flutuante na borda superior esquerda da tela (quando habilitado), permitindo anotar compromissos por cima de outros aplicativos. Todas as atividades podem ser sincronizadas automaticamente com o Google Agenda.
 
 ## Status
-Em desenvolvimento
+Versão 1.0 finalizada
