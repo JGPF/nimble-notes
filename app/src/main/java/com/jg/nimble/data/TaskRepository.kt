@@ -14,15 +14,30 @@ class TaskRepository(
     suspend fun getById(id: Long): Task? = taskDao.getById(id)
 
     suspend fun add(task: Task): Long = withContext(Dispatchers.IO) {
-        val eventId = calendarHelper.insertEvent(task)
+        val eventId = if (task.dateTime != null) {
+            calendarHelper.insertEvent(task)
+        } else {
+            null
+        }
         taskDao.insert(task.copy(calendarEventId = eventId))
     }
 
     suspend fun update(task: Task) = withContext(Dispatchers.IO) {
-        task.calendarEventId?.let { eventId ->
-            calendarHelper.updateEvent(eventId, task)
+        val updatedEventId = when {
+            task.dateTime != null && task.calendarEventId != null -> {
+                calendarHelper.updateEvent(task.calendarEventId, task)
+                task.calendarEventId
+            }
+            task.dateTime != null && task.calendarEventId == null -> {
+                calendarHelper.insertEvent(task)
+            }
+            task.dateTime == null && task.calendarEventId != null -> {
+                calendarHelper.deleteEvent(task.calendarEventId)
+                null
+            }
+            else -> null
         }
-        taskDao.update(task)
+        taskDao.update(task.copy(calendarEventId = updatedEventId))
     }
 
     suspend fun delete(task: Task) = withContext(Dispatchers.IO) {

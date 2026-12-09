@@ -9,6 +9,7 @@ import android.app.Service
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -81,7 +83,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import android.content.pm.ServiceInfo
 
 class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
@@ -147,7 +148,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 0
-            y = 220 // um pouco abaixo do canto superior esquerdo
+            y = 220
         }
 
         val themedContext = ContextThemeWrapper(this, R.style.Theme_Nimble)
@@ -186,11 +187,9 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private fun setExpandedState(expand: Boolean) {
         isExpanded = expand
         if (expand) {
-            // Remove FLAG_NOT_FOCUSABLE para permitir que o teclado abra ao tocar no campo de texto
             layoutParams.flags = layoutParams.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             layoutParams.width = WindowManager.LayoutParams.MATCH_PARENT
         } else {
-            // Devolve FLAG_NOT_FOCUSABLE para que toques fora do traço passem para os outros apps
             layoutParams.flags = layoutParams.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
             layoutParams.width = WindowManager.LayoutParams.WRAP_CONTENT
         }
@@ -246,9 +245,9 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         }
     }
 }
+
 @Composable
 private fun EdgeHandleView(onClick: () -> Unit) {
-    // Pequeno traço semitransparente preso à borda esquerda (cantos direitos arredondados)
     Box(
         modifier = Modifier
             .width(12.dp)
@@ -270,10 +269,11 @@ private fun EdgeHandleView(onClick: () -> Unit) {
 private fun QuickNoteBarView(
     context: Context,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String?, dateTime: Long) -> Unit
+    onSave: (title: String, description: String?, dateTime: Long?) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var hasSchedule by remember { mutableStateOf(false) }
 
     val calendar = remember {
         Calendar.getInstance().apply {
@@ -299,7 +299,6 @@ private fun QuickNoteBarView(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Cabeçalho compacto da barrinha
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -323,7 +322,6 @@ private fun QuickNoteBarView(
 
             HorizontalDivider(thickness = 1.5.dp, color = NimbleBlack)
 
-            // Campo Título (cantos retos + borda preta)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -347,7 +345,6 @@ private fun QuickNoteBarView(
                 )
             }
 
-            // Campo Descrição
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -371,80 +368,139 @@ private fun QuickNoteBarView(
                 )
             }
 
-            // Data, Hora e Botão Salvar na mesma linha para ocupar pouco espaço vertical
+            // Linha de agendamento opcional + botão de salvar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = {
-                        val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
-                        DatePickerDialog(
-                            context,
-                            { _, year, month, dayOfMonth ->
-                                cal.set(year, month, dayOfMonth)
-                                selectedDateTime = cal.timeInMillis
-                            },
-                            cal.get(Calendar.YEAR),
-                            cal.get(Calendar.MONTH),
-                            cal.get(Calendar.DAY_OF_MONTH)
-                        ).show()
-                    },
-                    shape = RectangleShape,
-                    border = BorderStroke(1.5.dp, NimbleBlack),
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { hasSchedule = !hasSchedule }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .background(if (hasSchedule) NimbleYellow else NimbleWhite, RectangleShape)
+                            .border(1.5.dp, NimbleBlack, RectangleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (hasSchedule) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Agendar",
+                                tint = NimbleBlack,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = dateFormatter.format(Date(selectedDateTime)),
-                        color = NimbleBlack,
-                        style = MaterialTheme.typography.labelMedium
+                        text = "Adicionar a agenda",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NimbleBlack
                     )
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
-                        TimePickerDialog(
-                            context,
-                            { _, hourOfDay, minute ->
-                                cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
-                                cal.set(Calendar.MINUTE, minute)
-                                cal.set(Calendar.SECOND, 0)
-                                selectedDateTime = cal.timeInMillis
-                            },
-                            cal.get(Calendar.HOUR_OF_DAY),
-                            cal.get(Calendar.MINUTE),
-                            true
-                        ).show()
-                    },
-                    shape = RectangleShape,
-                    border = BorderStroke(1.5.dp, NimbleBlack),
-                    modifier = Modifier.weight(0.8f)
-                ) {
-                    Text(
-                        text = timeFormatter.format(Date(selectedDateTime)),
-                        color = NimbleBlack,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                if (!hasSchedule) {
+                    Button(
+                        onClick = { onSave(title, description, null) },
+                        enabled = title.isNotBlank(),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.5.dp, NimbleBlack),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NimbleYellow,
+                            contentColor = NimbleBlack
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Salvar anotação",
+                            tint = NimbleBlack,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
+            }
 
-                Button(
-                    onClick = { onSave(title, description, selectedDateTime) },
-                    enabled = title.isNotBlank(),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.5.dp, NimbleBlack),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NimbleYellow,
-                        contentColor = NimbleBlack
-                    )
+            if (hasSchedule) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = "Salvar anotação",
-                        tint = NimbleBlack,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, dayOfMonth ->
+                                    cal.set(year, month, dayOfMonth)
+                                    selectedDateTime = cal.timeInMillis
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        },
+                        shape = RectangleShape,
+                        border = BorderStroke(1.5.dp, NimbleBlack),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = dateFormatter.format(Date(selectedDateTime)),
+                            color = NimbleBlack,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
+                            TimePickerDialog(
+                                context,
+                                { _, hourOfDay, minute ->
+                                    cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
+                                    cal.set(Calendar.MINUTE, minute)
+                                    cal.set(Calendar.SECOND, 0)
+                                    selectedDateTime = cal.timeInMillis
+                                },
+                                cal.get(Calendar.HOUR_OF_DAY),
+                                cal.get(Calendar.MINUTE),
+                                true
+                            ).show()
+                        },
+                        shape = RectangleShape,
+                        border = BorderStroke(1.5.dp, NimbleBlack),
+                        modifier = Modifier.weight(0.8f)
+                    ) {
+                        Text(
+                            text = timeFormatter.format(Date(selectedDateTime)),
+                            color = NimbleBlack,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
+                    Button(
+                        onClick = { onSave(title, description, selectedDateTime) },
+                        enabled = title.isNotBlank(),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.5.dp, NimbleBlack),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NimbleYellow,
+                            contentColor = NimbleBlack
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Salvar anotação",
+                            tint = NimbleBlack,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

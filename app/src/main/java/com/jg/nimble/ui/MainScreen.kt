@@ -1,5 +1,7 @@
 package com.jg.nimble.ui
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -32,10 +34,13 @@ import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,9 +53,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.jg.nimble.data.Task
 import com.jg.nimble.ui.theme.NimbleBlack
 import com.jg.nimble.ui.theme.NimbleGrayBackground
@@ -58,17 +65,9 @@ import com.jg.nimble.ui.theme.NimbleGrayMuted
 import com.jg.nimble.ui.theme.NimbleWhite
 import com.jg.nimble.ui.theme.NimbleYellow
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import java.util.Calendar
 
 @Composable
 fun MainScreen(
@@ -172,7 +171,6 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Barra de busca e ordenação (cantos retos + borda preta)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -230,7 +228,6 @@ fun MainScreen(
                 )
             }
 
-            // Lista de atividades
             if (tasks.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -291,7 +288,7 @@ private fun TaskCard(
         SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", Locale("pt", "BR"))
     }
     val formattedDate = remember(task.dateTime) {
-        dateFormatter.format(Date(task.dateTime))
+        task.dateTime?.let { dateFormatter.format(Date(it)) } ?: "Sem data"
     }
 
     Column(
@@ -380,20 +377,22 @@ private fun TaskCard(
         }
     }
 }
+
 @Composable
 private fun TaskEditorDialog(
     initialTask: Task?,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, description: String?, dateTime: Long) -> Unit
+    onConfirm: (title: String, description: String?, dateTime: Long?) -> Unit
 ) {
     val context = LocalContext.current
 
     var title by remember { mutableStateOf(initialTask?.title ?: "") }
     var description by remember { mutableStateOf(initialTask?.description ?: "") }
+    var hasSchedule by remember { mutableStateOf(initialTask?.dateTime != null) }
 
     val calendar = remember {
         Calendar.getInstance().apply {
-            if (initialTask != null) {
+            if (initialTask?.dateTime != null) {
                 timeInMillis = initialTask.dateTime
             } else {
                 add(Calendar.HOUR_OF_DAY, 1)
@@ -426,7 +425,6 @@ private fun TaskEditorDialog(
 
                 HorizontalDivider(thickness = 1.5.dp, color = NimbleBlack)
 
-                // Campo de Título (cantos retos + borda preta)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Título *",
@@ -457,7 +455,6 @@ private fun TaskEditorDialog(
                     }
                 }
 
-                // Campo de Descrição opcional (cantos retos + borda preta)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Descrição (opcional)",
@@ -488,65 +485,97 @@ private fun TaskEditorDialog(
                     }
                 }
 
-                // Botões de Data e Hora (cantos retos + borda preta)
+                // Checkbox customizado (mesmo visual reto do card) para ativar/desativar data e Google Agenda
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { hasSchedule = !hasSchedule }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
-                            DatePickerDialog(
-                                context,
-                                { _, year, month, dayOfMonth ->
-                                    cal.set(year, month, dayOfMonth)
-                                    selectedDateTime = cal.timeInMillis
-                                },
-                                cal.get(Calendar.YEAR),
-                                cal.get(Calendar.MONTH),
-                                cal.get(Calendar.DAY_OF_MONTH)
-                            ).show()
-                        },
-                        shape = RectangleShape,
-                        border = BorderStroke(1.5.dp, NimbleBlack),
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .background(if (hasSchedule) NimbleYellow else NimbleWhite, RectangleShape)
+                            .border(1.5.dp, NimbleBlack, RectangleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = dateFormatter.format(Date(selectedDateTime)),
-                            color = NimbleBlack,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        if (hasSchedule) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Agendar data e hora",
+                                tint = NimbleBlack,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Adicionar data/hora",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NimbleBlack
+                    )
+                }
 
-                    OutlinedButton(
-                        onClick = {
-                            val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
-                            TimePickerDialog(
-                                context,
-                                { _, hourOfDay, minute ->
-                                    cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
-                                    cal.set(Calendar.MINUTE, minute)
-                                    cal.set(Calendar.SECOND, 0)
-                                    selectedDateTime = cal.timeInMillis
-                                },
-                                cal.get(Calendar.HOUR_OF_DAY),
-                                cal.get(Calendar.MINUTE),
-                                true
-                            ).show()
-                        },
-                        shape = RectangleShape,
-                        border = BorderStroke(1.5.dp, NimbleBlack),
-                        modifier = Modifier.weight(1f)
+                if (hasSchedule) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = timeFormatter.format(Date(selectedDateTime)),
-                            color = NimbleBlack,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        OutlinedButton(
+                            onClick = {
+                                val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, dayOfMonth ->
+                                        cal.set(year, month, dayOfMonth)
+                                        selectedDateTime = cal.timeInMillis
+                                    },
+                                    cal.get(Calendar.YEAR),
+                                    cal.get(Calendar.MONTH),
+                                    cal.get(Calendar.DAY_OF_MONTH)
+                                ).show()
+                            },
+                            shape = RectangleShape,
+                            border = BorderStroke(1.5.dp, NimbleBlack),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = dateFormatter.format(Date(selectedDateTime)),
+                                color = NimbleBlack,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                val cal = Calendar.getInstance().apply { timeInMillis = selectedDateTime }
+                                TimePickerDialog(
+                                    context,
+                                    { _, hourOfDay, minute ->
+                                        cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
+                                        cal.set(Calendar.MINUTE, minute)
+                                        cal.set(Calendar.SECOND, 0)
+                                        selectedDateTime = cal.timeInMillis
+                                    },
+                                    cal.get(Calendar.HOUR_OF_DAY),
+                                    cal.get(Calendar.MINUTE),
+                                    true
+                                ).show()
+                            },
+                            shape = RectangleShape,
+                            border = BorderStroke(1.5.dp, NimbleBlack),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = timeFormatter.format(Date(selectedDateTime)),
+                                color = NimbleBlack,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
                 }
 
-                // Ações finais: Cancelar e Salvar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -563,7 +592,13 @@ private fun TaskEditorDialog(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Button(
-                        onClick = { onConfirm(title, description, selectedDateTime) },
+                        onClick = {
+                            onConfirm(
+                                title,
+                                description,
+                                if (hasSchedule) selectedDateTime else null
+                            )
+                        },
                         enabled = title.isNotBlank(),
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.5.dp, NimbleBlack),

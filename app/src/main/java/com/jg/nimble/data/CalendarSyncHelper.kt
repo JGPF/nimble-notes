@@ -45,14 +45,15 @@ class CalendarSyncHelper(private val context: Context) {
     }
 
     fun insertEvent(task: Task): Long? {
+        val startMillis = task.dateTime ?: return null
         val calendarId = getPrimaryCalendarId() ?: return null
 
         val values = ContentValues().apply {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
             put(CalendarContract.Events.TITLE, task.title)
             put(CalendarContract.Events.DESCRIPTION, task.description ?: "")
-            put(CalendarContract.Events.DTSTART, task.dateTime)
-            put(CalendarContract.Events.DTEND, task.dateTime + 60 * 60 * 1000L)
+            put(CalendarContract.Events.DTSTART, startMillis)
+            put(CalendarContract.Events.DTEND, startMillis + 60 * 60 * 1000L)
             put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
         }
 
@@ -61,13 +62,14 @@ class CalendarSyncHelper(private val context: Context) {
     }
 
     fun updateEvent(eventId: Long, task: Task) {
+        val startMillis = task.dateTime ?: return
         if (!hasCalendarPermission()) return
 
         val values = ContentValues().apply {
             put(CalendarContract.Events.TITLE, task.title)
             put(CalendarContract.Events.DESCRIPTION, task.description ?: "")
-            put(CalendarContract.Events.DTSTART, task.dateTime)
-            put(CalendarContract.Events.DTEND, task.dateTime + 60 * 60 * 1000L)
+            put(CalendarContract.Events.DTSTART, startMillis)
+            put(CalendarContract.Events.DTEND, startMillis + 60 * 60 * 1000L)
         }
 
         val updateUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)

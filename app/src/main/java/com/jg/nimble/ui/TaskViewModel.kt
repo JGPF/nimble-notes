@@ -34,7 +34,11 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
                         (it.description?.contains(query, ignoreCase = true) == true)
             }
         }
-        if (ascending) filtered else filtered.reversed()
+        if (ascending) {
+            filtered.sortedWith(compareBy(nullsLast()) { it.dateTime })
+        } else {
+            filtered.sortedWith(compareByDescending(nullsFirst()) { it.dateTime })
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -49,7 +53,7 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         _sortAscending.value = !_sortAscending.value
     }
 
-    fun saveTask(existingTask: Task?, title: String, description: String?, dateTime: Long) {
+    fun saveTask(existingTask: Task?, title: String, description: String?, dateTime: Long?) {
         viewModelScope.launch {
             val cleanTitle = title.trim()
             val cleanDesc = description?.trim()?.takeIf { it.isNotEmpty() }
