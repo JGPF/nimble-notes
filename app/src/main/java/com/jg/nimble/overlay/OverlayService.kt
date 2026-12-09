@@ -333,7 +333,7 @@ private fun QuickNoteBarView(
             ) {
                 if (title.isEmpty()) {
                     Text(
-                        text = "O que você precisa lembrar?",
+                        text = "Título",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NimbleGrayMuted
                     )
@@ -347,7 +347,7 @@ private fun QuickNoteBarView(
                 )
             }
 
-            // Campo Descrição opcional (cantos retos + borda preta)
+            // Campo Descrição
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -357,7 +357,7 @@ private fun QuickNoteBarView(
             ) {
                 if (description.isEmpty()) {
                     Text(
-                        text = "Descrição (opcional)...",
+                        text = "Descrição(opcional)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = NimbleGrayMuted
                     )

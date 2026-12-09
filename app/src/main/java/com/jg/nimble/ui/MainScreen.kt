@@ -442,7 +442,7 @@ private fun TaskEditorDialog(
                     ) {
                         if (title.isEmpty()) {
                             Text(
-                                text = "Ex: Entregar trabalho de SO",
+                                text = "Ex: Consulta médica",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = NimbleGrayMuted
                             )
